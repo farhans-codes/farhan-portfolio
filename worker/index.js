@@ -1,4 +1,5 @@
-// Cloudflare Worker: RAG chat API only. The site itself is hosted on Vercel.
+// Cloudflare Worker: RAG chat API + visit/chat Telegram notifications. The site itself is hosted on Vercel.
+import { isBot, visitMessage, chatMessage, sendTelegram, collectAnswer } from "./telegram.js";
 const EMBED_MODEL = "@cf/baai/bge-m3";
 const DEFAULT_LLM = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_QUESTION = 500;
@@ -30,7 +31,7 @@ const corsHeaders = (origin) => ({
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", ...headers } });
 
-async function handleChat(request, env, cors) {
+async function handleChat(request, env, ctx, cors) {
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, cors);
 
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -49,6 +50,7 @@ async function handleChat(request, env, cors) {
     .filter((m) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string")
     .slice(-MAX_HISTORY)
     .map((m) => ({ role: m.role, content: m.content.slice(0, 1000) }));
+  const visitId = String(body.visitId || "").replace(/[^a-z0-9]/gi, "").slice(0, 8);
 
   try {
     const emb = await env.AI.run(EMBED_MODEL, { text: [question] });
@@ -70,7 +72,14 @@ async function handleChat(request, env, cors) {
       max_tokens: 512,
       stream: true,
     });
-    return new Response(stream, {
+    // One copy goes to the visitor; the other is collected and sent to Telegram afterwards.
+    let out = stream;
+    if (env.NOTIFY_CHATS === "on") {
+      const [toClient, toNotify] = stream.tee();
+      out = toClient;
+      ctx.waitUntil(collectAnswer(toNotify).then((answer) => sendTelegram(env, chatMessage(visitId, question, answer))));
+    }
+    return new Response(out, {
       headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", ...cors },
     });
   } catch (err) {
@@ -79,10 +88,39 @@ async function handleChat(request, env, cors) {
   }
 }
 
+async function handleVisit(request, env, ctx, cors) {
+  if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, cors);
+  const ua = request.headers.get("User-Agent") || "";
+  if (isBot(ua)) {
+    console.log(`[visit] skipped bot ua="${ua.slice(0, 80)}"`);
+    return new Response(null, { status: 204, headers: cors });
+  }
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  if (env.VISIT_LIMITER) {
+    const { success } = await env.VISIT_LIMITER.limit({ key: ip });
+    if (!success) return new Response(null, { status: 204, headers: cors });
+  }
+  let v;
+  try { v = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400, cors); }
+  const visit = {
+    visitId: String(v?.visitId || "").replace(/[^a-z0-9]/gi, "").slice(0, 8) || "----",
+    referrer: String(v?.referrer || "").slice(0, 300),
+    lang: String(v?.lang || ""),
+    tz: String(v?.tz || ""),
+    screen: String(v?.screen || ""),
+    path: String(v?.path || "/"),
+  };
+  console.log(`[visit] #${visit.visitId} ${request.cf?.country || "?"}`);
+  if (env.NOTIFY_VISITS === "on") ctx.waitUntil(sendTelegram(env, visitMessage(request.cf || {}, ua, visit)));
+  return new Response(null, { status: 204, headers: cors });
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname !== "/api/chat") return new Response("Not found", { status: 404 });
+    const routes = { "/api/chat": handleChat, "/api/visit": handleVisit };
+    const handler = routes[url.pathname];
+    if (!handler) return new Response("Not found", { status: 404 });
 
     // Only the portfolio site may use the API.
     const origin = request.headers.get("Origin") || "";
@@ -92,6 +130,6 @@ export default {
     }
     const cors = corsHeaders(origin);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-    return handleChat(request, env, cors);
+    return handler(request, env, ctx, cors);
   },
 };
