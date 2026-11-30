@@ -1,9 +1,37 @@
 // Portfolio assistant: floating chat that talks to /api/chat (streaming SSE).
 (() => {
   // Site runs on Vercel; the RAG API runs on Cloudflare Workers.
-  const API_URL = "https://farhan-portfolio.farhan-portfolio.workers.dev/api/chat";
+  const API_BASE = "https://farhan-portfolio.farhan-portfolio.workers.dev";
+  const API_URL = `${API_BASE}/api/chat`;
   const SUGGESTIONS = ["What does Farhan work on?", "Tell me about AI Limit Status", "ফারহানের skills কী কী?"];
   const history = [];
+
+  // One short random ID per tab session; links visit and chat notifications.
+  // sessionStorage only (no cookies) and cleared when the tab closes.
+  const store = (() => { try { return window.sessionStorage; } catch { return null; } })();
+  const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(3)), (b) => b.toString(16).padStart(2, "0")).join("");
+  let visitId = newId();
+  let firstVisit = true;
+  try {
+    const saved = store?.getItem("fc-visit");
+    if (saved) { visitId = saved; firstVisit = false; } else store?.setItem("fc-visit", visitId);
+  } catch { /* storage blocked: treat as new visit */ }
+
+  if (firstVisit) {
+    fetch(`${API_BASE}/api/visit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({
+        visitId,
+        referrer: document.referrer,
+        lang: navigator.language,
+        tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        screen: `${screen.width}×${screen.height}`,
+        path: location.pathname,
+      }),
+    }).catch((e) => console.warn("[chat-widget] visit", e));
+  }
   let busy = false;
 
   const el = (tag, props = {}, ...kids) => {
@@ -18,7 +46,7 @@
   const form = el("form", { className: "fc-form" }, input, send);
   const close = el("button", { className: "fc-close", type: "button", ariaLabel: "Close chat", textContent: "×" });
   const head = el("div", { className: "fc-head" },
-    el("div", {}, el("strong", { textContent: "Ask about Farhan" }), el("small", { textContent: "Answers based on Farhan's portfolio" })),
+    el("div", {}, el("strong", { textContent: "Ask about Farhan" }), el("small", { textContent: "Answers based on Farhan's portfolio · Messages are shared with Farhan" })),
     close);
   const panel = el("div", { className: "fc-panel", hidden: true, role: "dialog", ariaLabel: "Portfolio assistant" }, head, log, form);
   const toggle = el("button", { className: "fc-toggle", type: "button", ariaExpanded: "false", ariaLabel: "Open chat", title: "Ask about Farhan", textContent: "💬" });
@@ -58,7 +86,7 @@
       const res = await fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, history }),
+        body: JSON.stringify({ question, history, visitId }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
