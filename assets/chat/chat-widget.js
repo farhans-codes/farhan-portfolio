@@ -18,7 +18,7 @@
   const form = el("form", { className: "fc-form" }, input, send);
   const close = el("button", { className: "fc-close", type: "button", ariaLabel: "Close chat", textContent: "×" });
   const head = el("div", { className: "fc-head" },
-    el("div", {}, el("strong", { textContent: "Ask about Farhan" }), el("small", { textContent: "AI answers from this portfolio · may make mistakes" })),
+    el("div", {}, el("strong", { textContent: "Ask about Farhan" }), el("small", { textContent: "Answers based on Farhan's portfolio" })),
     close);
   const panel = el("div", { className: "fc-panel", hidden: true, role: "dialog", ariaLabel: "Portfolio assistant" }, head, log, form);
   const toggle = el("button", { className: "fc-toggle", type: "button", ariaExpanded: "false", ariaLabel: "Open chat", title: "Ask about Farhan", textContent: "💬" });
