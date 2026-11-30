@@ -121,3 +121,16 @@ Avoid: harsh rim lighting, painterly textures, illustrated or synthetic appearan
 ## Asset licenses
 
 The self-hosted Geist and Geist Mono fonts use the SIL Open Font License (`assets/fonts/OFL.txt`). The inline SVG icons retain the Lucide/Feather notices in `assets/icons-LICENSE.txt`. The technology marquee uses locally stored Devicon original SVG logos in `assets/icons/`; their MIT notice and pinned source are included in the same license file. GitHub's monochrome mark is displayed in white for the dark theme.
+
+## Portfolio assistant ও Telegram notification
+
+সাইটের chat widget-এর উত্তর আসে Cloudflare Worker (`worker/`) থেকে; তথ্যের উৎস `knowledge/` ফোল্ডার। Site নিজে Vercel-এ চলে।
+
+কেউ সাইট খুললে বা chat করলে মালিকের Telegram-এ notification যায়:
+
+- **Visit:** আনুমানিক শহর ও দেশ (IP থেকে, পুরো IP পাঠানো বা জমা রাখা হয় না), device/OS/browser, কোন সাইট থেকে এসেছে (referrer), ভাষা, timezone, screen size, পাতা ও সময়।
+- **Chat:** প্রশ্ন ও bot-এর উত্তর, একই visit নম্বরসহ।
+
+কোনো cookie নেই। একই tab-এ বারবার visit না গোনার জন্য শুধু `sessionStorage`-এ একটা random visit ID থাকে, tab বন্ধ করলে মুছে যায়। Footer ও chat panel-এ বিষয়টি জানানো আছে।
+
+Telegram-এর `TELEGRAM_BOT_TOKEN` ও `TELEGRAM_CHAT_ID` Cloudflare secret হিসেবে থাকে, repo-তে নয়। `wrangler.toml`-এ `NOTIFY_VISITS` বা `NOTIFY_CHATS` `"off"` করে deploy করলে সংশ্লিষ্ট notification বন্ধ হয়।
