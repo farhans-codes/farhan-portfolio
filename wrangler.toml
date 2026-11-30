@@ -1,4 +1,4 @@
-# Cloudflare Worker: RAG chat API only (worker/index.js). The site is hosted on Vercel.
+# Cloudflare Worker: RAG chat API + Telegram notifications (worker/). The site is hosted on Vercel.
 name = "farhan-portfolio"
 main = "worker/index.js"
 compatibility_date = "2026-11-01"
@@ -16,7 +16,16 @@ name = "RATE_LIMITER"
 namespace_id = "1001"
 simple = { limit = 10, period = 60 }
 
+# 5 visit notifications per minute per IP.
+[[ratelimits]]
+name = "VISIT_LIMITER"
+namespace_id = "1002"
+simple = { limit = 5, period = 60 }
+
+# Secrets (not in this file): TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
 [vars]
+NOTIFY_VISITS = "on"
+NOTIFY_CHATS = "on"
 LLM_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 ALLOWED_ORIGINS = "https://muhammedfarhan.is-a.dev,https://farhan-portfolio-phi-steel.vercel.app,http://127.0.0.1:3000,http://localhost:3000"
 
