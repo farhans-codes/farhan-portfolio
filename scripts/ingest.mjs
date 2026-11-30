@@ -35,6 +35,22 @@ async function listFiles(dir) {
   return out.sort();
 }
 
+// Break a paragraph longer than MAX_CHARS into pieces: by sentence, else hard cut.
+function splitLong(para) {
+  if (para.length <= MAX_CHARS) return [para];
+  const pieces = [];
+  let buf = "";
+  for (const s of para.match(/[^.!?।]+[.!?।]*\s*/g) || [para]) {
+    for (let i = 0; i < s.length; i += MAX_CHARS) {
+      const part = s.slice(i, i + MAX_CHARS);
+      if (buf && (buf + part).length > MAX_CHARS) { pieces.push(buf.trim()); buf = ""; }
+      buf += part;
+    }
+  }
+  if (buf.trim()) pieces.push(buf.trim());
+  return pieces;
+}
+
 // Split by "##" sections; long sections are split on paragraphs.
 function chunk(source, md) {
   const title = (md.match(/^#\s+(.+)$/m) || [, source])[1].trim();
@@ -46,7 +62,7 @@ function chunk(source, md) {
     if (!body) continue;
     const prefix = heading ? `${title} — ${heading}` : title;
     let buf = "";
-    for (const para of body.split(/\n\s*\n/)) {
+    for (const para of body.split(/\n\s*\n/).flatMap(splitLong)) {
       if (buf && (buf + "\n\n" + para).length > MAX_CHARS) {
         chunks.push(`${prefix}\n${buf}`);
         buf = "";
