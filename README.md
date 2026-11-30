@@ -8,7 +8,7 @@ Muhammed Farhan Sadique Mahi-এর পোর্টফোলিও। সম্�
 
 ## সাইট দেখুন
 
-[Public portfolio](https://farhan-portfolio-phi-steel.vercel.app/) — এই production address-ই canonical ও social metadata-তে ব্যবহার করা হয়েছে।
+[Public portfolio](https://muhammedfarhan.is-a.dev/) — এই production address-ই canonical ও social metadata-তে ব্যবহার করা হয়েছে।
 
 `index.html` ডাবলক্লিক করে ব্রাউজারে খুলুন। ছবি, ফন্ট, ডিজাইন ও CV একই ফোল্ডারের `assets/` থেকে লোড হয়। বাইরের ওয়েবসাইটের লিংক খুলতে ইন্টারনেট লাগবে।
 

@@ -33,7 +33,9 @@ class Page(HTMLParser):
         self.headings += tag == "h1"
         if tag == "img":
             assert attrs.get("alt"), "Images need descriptive alternative text"
-        assert tag != "script", "This portfolio should work without JavaScript"
+        # Only the optional chat widget may add JavaScript; the page works without it.
+        if tag == "script":
+            assert attrs.get("src") == "assets/chat/chat-widget.js", "Only the chat widget script is allowed"
 
     def handle_endtag(self, tag):
         assert self.stack and self.stack.pop() == tag, f"Unbalanced element: {tag}"
